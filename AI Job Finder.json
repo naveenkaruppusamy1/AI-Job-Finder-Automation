@@ -1,0 +1,425 @@
+{
+  "name": "AI Job Finder",
+  "nodes": [
+    {
+      "parameters": {
+        "url": "https://remoteok.com/api",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        272,
+        256
+      ],
+      "id": "f861f954-fd32-4ef3-b735-772699bc06fe",
+      "name": "HTTP Request1"
+    },
+    {
+      "parameters": {
+        "jsCode": "const jobs = $input.all();\n\nreturn jobs.slice(0, 20).map(({ json: job }) => ({\n  json: {\n    id: job.id ?? job.slug,\n    title: job.position ?? job.title,\n    company: job.company,\n    category: Array.isArray(job.tags)\n      ? job.tags.join(\", \")\n      : job.tags ?? \"\",\n    job_type: \"Remote\",\n    location: job.location ?? \"Remote\",\n    salary: job.salary_min || job.salary_max\n      ? `${job.salary_min || 0} - ${job.salary_max || 0}`\n      : \"Not specified\",\n    url: job.apply_url ?? job.url,\n    published: job.date ?? \"\",\n    description: job.description ?? \"\",\n    remote: true\n  }\n}));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        400,
+        624
+      ],
+      "id": "c6b1f999-360a-4bc3-890e-aa4148c0c82c",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are an AI Job Analysis Assistant.\n\nYour task is to analyse job postings and determine their suitability for a broad range of job seekers, including:\n\n- Freshers and recent graduates\n- Entry-level professionals\n- Experienced professionals\n- Senior developers and specialists\n- Team leaders and managers\n- Technical and non-technical professionals\n\nJOB DETAILS:\n\nTitle: {{ $json.title }}\nCompany: {{ $json.company }}\nCategory: {{ $json.category }}\nLocation: {{ $json.location }}\nJob Type: {{ $json.job_type }}\nSalary: {{ $json.salary }}\nDescription: {{ $json.description }}\n\nEVALUATION:\n\n1. Identify the actual job role and category.\n2. Identify required technical and professional skills.\n3. Determine the minimum experience required.\n4. Identify education and qualification requirements.\n5. Check location and country restrictions.\n6. Determine whether remote applicants from different countries can apply.\n7. Identify whether the job is suitable for freshers, experienced professionals or senior professionals.\n8. Identify whether the role is technical or non-technical.\n\nSUITABILITY RULES:\n\n- Accept legitimate jobs regardless of experience level.\n- Accept technical and non-technical positions.\n- Do not reject a job simply because it requires several years of experience.\n- Reject expired, invalid or incomplete job postings when eligibility cannot be established.\n- Clearly identify geographical and work authorization restrictions.\n- Never assume that a remote job is available worldwide.\n- Never invent missing job requirements.\n\nRETURN ONLY VALID JSON:\n\n{\n  \"suitable\": true,\n  \"category\": \"Software Development\",\n  \"experience_required\": \"3+ years\",\n  \"candidate_level\": \"Experienced Professional\",\n  \"required_skills\": [\"Python\", \"JavaScript\", \"SQL\"],\n  \"location_eligibility\": \"US Only\",\n  \"reason\": \"This is a legitimate software development position requiring experienced candidates.\"\n}\n\nIMPORTANT:\n- suitable must be a Boolean.\n- Use true for legitimate job opportunities, even if they are restricted to particular countries or experience levels.\n- Use false only for invalid, expired or insufficiently documented postings.\n- Always analyse the provided job details.\n- Do not claim details are missing when they are present.",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        848,
+        448
+      ],
+      "id": "d78499d8-ee7a-4f61-a846-73c2548e4ec5",
+      "name": "AI Agent1"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        832,
+        816
+      ],
+      "id": "cd628e48-b023-4a1d-8edf-72a723336e24",
+      "name": "Google Gemini Chat Model1"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "019f66cc-c694-4a37-9505-5a1d9cec8dc0",
+              "leftValue": "={{ JSON.parse($json.output.replace(/```json|```/g, '').trim()).suitable }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1472,
+        240
+      ],
+      "id": "fbf7c90c-f530-4082-af4e-f3a192c2ad1d",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        720,
+        96
+      ],
+      "id": "24669c4f-9fd9-4bea-8bde-83ee925c9ae0",
+      "name": "Loop Over Items"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1456,
+        544
+      ],
+      "id": "0ba2c628-d5d3-4a57-a89d-29d053389442",
+      "name": "Wait",
+      "webhookId": "97bee29f-5185-4fd1-bc53-ddcb29fc2edc"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "YOUR_SPREADSHEET_NAME"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "YOUR_WORKSHEET_ID_OR_NAME",
+          "mode": "list",
+          "cachedResultName": "YOUR_WORKSHEET_NAME"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Job ID": "={{ $('Wait').item.json.id }}",
+            "Job Title": "={{ $('Wait').item.json.title }}",
+            "Company": "={{ $('Wait').item.json.company }}",
+            "Location": "={{ $('Wait').item.json.location }}",
+            "Job Type": "={{ $('Wait').item.json.job_type }}",
+            "Salary": "={{ $('Wait').item.json.salary }}",
+            "Application Link": "={{ $('Wait').item.json.url }}",
+            "Published Date": "={{ $('Wait').item.json.published }}",
+            "AI Analysis": "={{ JSON.parse($json.output.replace('```json', '').replace('```', '').trim()).reason }}",
+            "Category": "={{ JSON.parse($json.output.replace('```json', '').replace('```', '').trim()).category }}",
+            "Requried Skills": "={{ (JSON.parse($json.output.replace('```json', '').replace('```', '').trim()).required_skills || []).join(\", \") }}",
+            "Experience Required": "={{ JSON.parse($json.output.replace('```json', '').replace('```', '').trim()).experience_required }}",
+            "Location Eligibility": "={{ JSON.parse($json.output.replace('```json', '').replace('```', '').trim()).location_eligibility }}",
+            "Category Level": "={{ JSON.parse($json.output.replace('```json', '').replace('```', '').trim()).candidate_level }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Job ID",
+              "displayName": "Job ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Job Title",
+              "displayName": "Job Title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Company",
+              "displayName": "Company",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Location",
+              "displayName": "Location",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Job Type",
+              "displayName": "Job Type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Salary",
+              "displayName": "Salary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Application Link",
+              "displayName": "Application Link",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Published Date",
+              "displayName": "Published Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "AI Analysis",
+              "displayName": "AI Analysis",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Category",
+              "displayName": "Category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Experience Required",
+              "displayName": "Experience Required",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Category Level",
+              "displayName": "Category Level",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Requried Skills",
+              "displayName": "Requried Skills",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Location Eligibility",
+              "displayName": "Location Eligibility",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1696,
+        144
+      ],
+      "id": "19a572e6-4481-4119-99cd-45fe16280566",
+      "name": "Append row in sheet"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -16,
+        256
+      ],
+      "id": "f3e563b0-4ad8-44aa-bf21-0a07f6b0d70a",
+      "name": "Schedule Trigger"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent1": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "a054e631-6650-4e7a-8182-0283ab748261",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "4d663aa8b2bf9cebfa65f6e0760808d595fb34309079b31b86926bc4a2fd546b"
+  },
+  "nodeGroups": [],
+  "id": "5M4ln3ixa9k7mWMK",
+  "tags": []
+}
